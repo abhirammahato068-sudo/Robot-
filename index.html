@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AI Website Builder</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* CRITICAL FIX 3: Mobile View 100dvh */
+        body {
+            min-height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background-color: #0f172a; /* Slate 900 */
+            color: white;
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #1e293b; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+
+        /* Loader Animation */
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3b82f6;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Syntax highlighting mock */
+        pre { white-space: pre-wrap; word-wrap: break-word; }
+        
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+    </style>
+</head>
+<body class="text-sm">
+
+    <div class="flex flex-1 h-full overflow-hidden">
+        
+        <aside class="w-64 bg-slate-900 border-r border-slate-700 flex flex-col hidden md:flex flex-shrink-0 z-20">
+            <div class="p-4">
+                <button onclick="resetProject()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-plus"></i> New Project
+                </button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto px-4 pb-4">
+                <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">History</h3>
+                <div id="projectList" class="space-y-2">
+                    <div class="text-slate-500 text-center italic mt-4 text-xs">No history yet</div>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-700">
+                <button onclick="toggleSettings()" class="w-full flex items-center gap-3 text-slate-400 hover:text-white transition p-2 rounded hover:bg-slate-800">
+                    <i class="fa-solid fa-gear"></i> Settings
+                </button>
+            </div>
+        </aside>
+
+        <main class="flex-1 flex flex-col relative min-w-0">
+            
+            <header class="h-14 bg-slate-800 border-b border-slate-700 flex items-center justify-between px-4 flex-shrink-0">
+                <div class="flex gap-2">
+                    <div class="w-3 h-3 rounded-full bg-red-500"></div>
+                    <div class="w-3 h-3 rounded-full bg-yellow-500"></div>
+                    <div class="w-3 h-3 rounded-full bg-green-500"></div>
+                </div>
+
+                <div class="flex bg-slate-900 rounded p-1">
+                    <button id="btnPreview" onclick="switchView('preview')" class="px-4 py-1 rounded bg-slate-700 text-white text-xs font-medium transition">Preview</button>
+                    <button id="btnCode" onclick="switchView('code')" class="px-4 py-1 rounded text-slate-400 hover:text-white text-xs font-medium transition">Code</button>
+                </div>
+
+                <button onclick="downloadCode()" class="text-slate-400 hover:text-blue-400 transition" title="Download index.html">
+                    <i class="fa-solid fa-download fa-lg"></i>
+                </button>
+            </header>
+
+            <div class="flex-1 relative bg-slate-950 overflow-hidden">
+                
+                <iframe id="previewFrame" class="w-full h-full bg-white border-none block" sandbox="allow-scripts allow-modals"></iframe>
+                
+                <div id="codeView" class="hidden w-full h-full overflow-auto p-4 bg-[#1e1e1e] text-green-400 font-mono text-xs">
+                    <pre id="codeContent"></pre>
+                </div>
+
+                <div id="loadingOverlay" class="absolute inset-0 bg-slate-900/80 flex flex-col items-center justify-center z-50 hidden backdrop-blur-sm">
+                    <div class="loader mb-4"></div>
+                    <p class="text-blue-400 animate-pulse font-mono">Generating Architecture...</p>
+                </div>
+
+                <div id="emptyState" class="absolute inset-0 flex flex-col items-center justify-center text-slate-600 pointer-events-none">
+                    <i class="fa-solid fa-code fa-3x mb-4"></i>
+                    <p>Enter a prompt to build a website.</p>
+                </div>
+            </div>
+
+            <footer class="bg-slate-800 border-t border-slate-700 p-4 flex-shrink-0 z-30">
+                <div class="relative flex gap-2 max-w-4xl mx-auto">
+                    <button onclick="toggleMobileSidebar()" class="md:hidden p-3 bg-slate-700 rounded text-white">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
+
+                    <textarea id="userPrompt" 
+                        class="w-full bg-slate-900 text-white border border-slate-600 rounded-lg p-3 pr-12 resize-none focus:outline-none focus:border-blue-500 h-12 py-3"
+                        placeholder="Describe your website (e.g., 'A portfolio for a photographer with a dark theme')..."
+                        onkeydown="handleEnter(event)"></textarea>
+                    
+                    <button onclick="generateWebsite()" class="absolute right-2 top-2 bottom-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md px-4 transition flex items-center">
+                        <i class="fa-solid fa-paper-plane"></i>
+                    </button>
+                </div>
+            </footer>
+        </main>
+    </div>
+
+    <div id="settingsModal" class="fixed inset-0 bg-black/80 hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-slate-800 rounded-lg border border-slate-700 w-full max-w-md shadow-2xl overflow-hidden">
+            <div class="p-4 border-b border-slate-700 flex justify-between items-center bg-slate-900">
+                <h2 class="font-bold text-lg">Configuration</h2>
+                <button onclick="toggleSettings()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-times"></i></button>
+            </div>
+            <div class="p-6 space-y-4">
+                
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 mb-1">API URL (OpenRouter Compatible)</label>
+                    <input type="text" id="settingUrl" class="w-full bg-slate-900 border border-slate-700 rounded p-2 text-slate-300 focus:border-blue-500 outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 mb-1">API Key</label>
+                    <input type="password" id="settingKey" placeholder="sk-or-..." class="w-full bg-slate-900 border border-slate-700 rounded p-2 text-slate-300 focus:border-blue-500 outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 mb-1">Model ID</label>
+                    <input type="text" id="settingModel" class="w-full bg-slate-900 border border-slate-700 rounded p-2 text-slate-300 focus:border-blue-500 outline-none">
+                </div>
+            </div>
+            <div class="p-4 border-t border-slate-700 bg-slate-900 flex justify-end">
+                <button onclick="saveSettings()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded font-medium text-xs">Save Settings</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- CONSTANTS & SYSTEM ---
+        // CRITICAL FIX 1: Force OpenRouter Default
+        const DEFAULT_API_URL = "https://openrouter.ai/api/v1/chat/completions";
+        const DEFAULT_MODEL = "deepseek/deepseek-r1:free";
+        
+        const SYSTEM_PROMPT = `You are an expert Frontend Engineer. 
+        Your task is to write a COMPLETE, SINGLE-FILE index.html.
+        Include embedded CSS and JS if needed. 
+        Do not use external CSS/JS files other than CDNs (Tailwind, Bootstrap, FontAwesome are allowed).
+        IMPORTANT: Output ONLY the raw HTML code. Do not wrap in markdown code blocks. Do not add conversational text.`;
+
+        // --- STATE ---
+        let currentCode = "";
+
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            loadSettings();
+            loadProjectHistory();
+            
+            // Mobile sidebar toggle check
+            const sidebar = document.querySelector('aside');
+            if(window.innerWidth < 768) {
+                sidebar.classList.add('fixed', 'inset-0', 'w-3/4', 'bg-slate-900', 'border-r', 'shadow-2xl');
+                // Logic to hide it by default handled by CSS classes 'hidden md:flex'
+            }
+        });
+
+        // --- SETTINGS LOGIC ---
+        function loadSettings() {
+            const storedUrl = localStorage.getItem('ai_builder_url');
+            const storedKey = localStorage.getItem('ai_builder_key');
+            const storedModel = localStorage.getItem('ai_builder_model');
+
+            document.getElementById('settingUrl').value = storedUrl || DEFAULT_API_URL;
+            document.getElementById('settingKey').value = storedKey || '';
+            document.getElementById('settingModel').value = storedModel || DEFAULT_MODEL;
+        }
+
+        function saveSettings() {
+            const url = document.getElementById('settingUrl').value.trim();
+            const key = document.getElementById('settingKey').value.trim();
+            const model = document.getElementById('settingModel').value.trim();
+
+            if (!url) return alert("API URL is required");
+
+            localStorage.setItem('ai_builder_url', url);
+            localStorage.setItem('ai_builder_key', key);
+            localStorage.setItem('ai_builder_model', model);
+            
+            toggleSettings(); // Close modal
+            alert("Settings Saved!");
+        }
+
+        function toggleSettings() {
+            const modal = document.getElementById('settingsModal');
+            modal.classList.toggle('hidden');
+        }
+
+        // --- CORE GENERATION LOGIC ---
+        async function generateWebsite() {
+            const promptInput = document.getElementById('userPrompt');
+            const promptText = promptInput.value.trim();
+            const apiKey = localStorage.getItem('ai_builder_key');
+            const apiUrl = localStorage.getItem('ai_builder_url') || DEFAULT_API_URL;
+            const model = localStorage.getItem('ai_builder_model') || DEFAULT_MODEL;
+
+            if (!promptText) return alert("Please enter a description.");
+            if (!apiKey) {
+                toggleSettings();
+                return alert("Please enter your API Key first.");
+            }
+
+            // UI Loading State
+            document.getElementById('loadingOverlay').classList.remove('hidden');
+            document.getElementById('emptyState').classList.add('hidden');
+
+            try {
+                // Construction of Payload
+                const payload = {
+                    model: model,
+                    messages: [
+                        { role: "system", content: SYSTEM_PROMPT },
+                        { role: "user", content: `Build this website: ${promptText}. Current code (if any): ${currentCode}` }
+                    ]
+                };
+
+                // CRITICAL FIX 2: Anti-Crash Fetch Logic
+                const response = await fetch(apiUrl, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${apiKey}`,
+                        "HTTP-Referer": window.location.href, // OpenRouter requirement
+                        "X-Title": "AI Website Builder"
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                // 1. Get raw text first
+                const rawText = await response.text();
+
+                // 2. Check OK status
+                if (!response.ok) {
+                    document.getElementById('loadingOverlay').classList.add('hidden');
+                    alert(`API Error: ${rawText}`);
+                    return; // STOP
+                }
+
+                // 3. Safe Parse
+                const data = JSON.parse(rawText);
+                
+                // Extract Content (Handle various API structures)
+                let aiContent = "";
+                if (data.choices && data.choices[0] && data.choices[0].message) {
+                    aiContent = data.choices[0].message.content;
+                } else {
+                    throw new Error("Unexpected API response structure");
+                }
+
+                // Clean and Render
+                const cleanHtml = cleanAIOutput(aiContent);
+                renderCode(cleanHtml);
+                saveProjectToHistory(promptText);
+
+            } catch (error) {
+                console.error(error);
+                alert("System Error: " + error.message);
+            } finally {
+                document.getElementById('loadingOverlay').classList.add('hidden');
+            }
+        }
+
+        // --- HELPER FUNCTIONS ---
+
+        function cleanAIOutput(text) {
+            // Remove markdown code blocks ```html ... ```
+            let cleaned = text.replace(/```html/g, "").replace(/```/g, "");
+            
+            // Attempt to extract only the HTML part if there's conversational text
+            const firstTag = cleaned.indexOf("<!DOCTYPE html>");
+            const lastTag = cleaned.lastIndexOf("</html>");
+            
+            if (firstTag !== -1 && lastTag !== -1) {
+                cleaned = cleaned.substring(firstTag, lastTag + 7);
+            }
+            
+            return cleaned.trim();
+        }
+
+        function renderCode(htmlCode) {
+            currentCode = htmlCode;
+            
+            // Update
